@@ -13,6 +13,7 @@ import {
   type UsageAccount,
   type UsageBalance,
   type UsageReport,
+  type UsageWindow,
 } from "@getpaseo/plugin/server/usage";
 
 const execFileAsync = promisify(execFile);
@@ -162,6 +163,12 @@ const PERIOD_LABELS: Record<string, string> = {
   monthly: "每月",
 };
 
+const SHORT_LABELS: Record<string, string> = {
+  "5h": "5h",
+  weekly: "wk",
+  monthly: "mo",
+};
+
 function displayLabel(raw: string): string {
   return PERIOD_LABELS[raw] ?? raw;
 }
@@ -189,6 +196,23 @@ function balanceForPeriod(period: z.infer<typeof PeriodSchema>): UsageBalance | 
     unit: "credits",
     resetsAt: period.reset_at ?? null,
     tone: toneFromUsedPct(pct ?? usedPctOf(used, total)),
+  };
+}
+
+function windowForPeriod(period: z.infer<typeof PeriodSchema>): UsageWindow | null {
+  const total = period.total;
+  if (typeof total !== "number" || !Number.isFinite(total) || total <= 0) return null;
+  const explicitUsed =
+    typeof period.used === "number" && Number.isFinite(period.used) ? period.used : null;
+  const pct = clampPct(period.percent) ?? usedPctOf(explicitUsed, total);
+  return {
+    id: `window_${idPart(period.label)}`,
+    label: displayLabel(period.label),
+    shortLabel: SHORT_LABELS[period.label] ?? period.label,
+    summary: true,
+    usedPct: pct,
+    resetsAt: period.reset_at ?? null,
+    tone: toneFromUsedPct(pct),
   };
 }
 
@@ -222,10 +246,13 @@ export async function fetchUsage(input: UsageInput): Promise<UsageReport> {
 
   const items = parsed.items ?? [];
   const balances: UsageBalance[] = [];
+  const windows: UsageWindow[] = [];
   for (const item of items) {
     for (const period of item.periods ?? []) {
       const balance = balanceForPeriod(period);
       if (balance) balances.push(balance);
+      const window = windowForPeriod(period);
+      if (window) windows.push(window);
     }
   }
 
@@ -236,7 +263,7 @@ export async function fetchUsage(input: UsageInput): Promise<UsageReport> {
   return {
     status: "available",
     planLabel: items[0]?.edition === "personal" ? "Agent Plan 个人版" : undefined,
-    windows: [],
+    windows,
     balances,
     details: [],
   };
