@@ -4,9 +4,9 @@ A Paseo usage source that shows Agent Plan quota usage for one or more Volcengin
 
 ## What it does
 
-It reports the 5-hour, weekly, and monthly Agent Plan credit balances for each configured Ark account, together with a percentage window for each of those periods. The values come from `arkcli usage plan` and are read-only.
+It reports only percentage windows with reset times for the 5-hour, weekly, and monthly Agent Plan periods on each configured Ark account; it does not report absolute credit balances. The values come from `arkcli usage plan` and are read-only.
 
-The plugin returns both percentage windows and absolute balances: Paseo's usage panel renders only `windows` in its left-hand usage card, so a report that carried balances alone left that card empty.
+The plugin returns only percentage windows (used percentage plus reset time), so each quota appears exactly once and no absolute balance rows are emitted. Paseo's usage panel renders `windows` in its left-hand usage card.
 
 ## How it works
 

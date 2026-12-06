@@ -11,7 +11,6 @@ import {
   unavailable,
   usedPctOf,
   type UsageAccount,
-  type UsageBalance,
   type UsageReport,
   type UsageWindow,
 } from "@getpaseo/plugin/server/usage";
@@ -178,27 +177,6 @@ function clampPct(value: number | null | undefined): number | null {
   return Math.max(0, Math.min(100, value));
 }
 
-function balanceForPeriod(period: z.infer<typeof PeriodSchema>): UsageBalance | null {
-  const total = period.total;
-  if (typeof total !== "number" || !Number.isFinite(total) || total <= 0) return null;
-  const pct = clampPct(period.percent);
-  const explicitUsed =
-    typeof period.used === "number" && Number.isFinite(period.used) ? period.used : null;
-  // 缺 used 时用百分比反推，避免面板出现「— / 总额」的空行。
-  const used =
-    explicitUsed ?? (pct !== null ? (total * pct) / 100 : null);
-  return {
-    id: `credits_${idPart(period.label)}`,
-    label: displayLabel(period.label),
-    used,
-    remaining: used !== null ? Math.max(0, total - used) : null,
-    limit: total,
-    unit: "credits",
-    resetsAt: period.reset_at ?? null,
-    tone: toneFromUsedPct(pct ?? usedPctOf(used, total)),
-  };
-}
-
 function windowForPeriod(period: z.infer<typeof PeriodSchema>): UsageWindow | null {
   const total = period.total;
   if (typeof total !== "number" || !Number.isFinite(total) || total <= 0) return null;
@@ -245,18 +223,15 @@ export async function fetchUsage(input: UsageInput): Promise<UsageReport> {
   }
 
   const items = parsed.items ?? [];
-  const balances: UsageBalance[] = [];
   const windows: UsageWindow[] = [];
   for (const item of items) {
     for (const period of item.periods ?? []) {
-      const balance = balanceForPeriod(period);
-      if (balance) balances.push(balance);
       const window = windowForPeriod(period);
       if (window) windows.push(window);
     }
   }
 
-  if (balances.length === 0) {
+  if (windows.length === 0) {
     return unavailable({ kind: "no_quota", detail: "没有 Agent Plan 额度" });
   }
 
@@ -264,7 +239,7 @@ export async function fetchUsage(input: UsageInput): Promise<UsageReport> {
     status: "available",
     planLabel: items[0]?.edition === "personal" ? "Agent Plan 个人版" : undefined,
     windows,
-    balances,
+    balances: [],
     details: [],
   };
 }
