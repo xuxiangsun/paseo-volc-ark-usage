@@ -10,9 +10,9 @@ The plugin returns only percentage windows (used percentage plus reset time), so
 
 ## How it works
 
-Each Ark account is identified by its own HOME directory, where the `arkcli` CLI stores its login state (`.arkcli` or `.arkcli-bytecloud`). The plugin resolves the `arkcli` binary, reads the account list, and runs `arkcli usage plan --format json` once per account with that account's HOME.
+Each Ark account is identified by its own HOME directory, where the `arkcli` CLI stores its login state (`.arkcli` or `.arkcli-bytecloud`). For each account, the plugin runs `arkcli auth whoami --format json` with that account's HOME and displays the returned name, falling back to user ID and then the configured label. Duplicate labels are disambiguated. Identity lookups have a 5-second timeout, cache successes for 5 minutes and failures for 60 seconds, and fail independently per account.
 
-Accounts are configured in `~/.paseo-volc/accounts.json` as a list of `{ "label": "...", "home": "..." }` entries; `home` supports `~` expansion. When that file is absent, the plugin discovers accounts automatically: the default HOME plus every `~/.paseo-volc/*` directory that contains `.arkcli` or `.arkcli-bytecloud`, labelled by directory name.
+The plugin separately runs `arkcli usage plan --format json` with the same HOME to read that account's quota. Accounts are configured in `~/.paseo-volc/accounts.json` as a list of `{ "label": "...", "home": "..." }` entries; `home` supports `~` expansion, and `label` is the fallback display name. When that file is absent, the plugin discovers accounts automatically: the default HOME plus every `~/.paseo-volc/*` directory that contains `.arkcli` or `.arkcli-bytecloud`, using the default or directory name as the fallback label.
 
 ## Setup
 
@@ -23,7 +23,7 @@ Accounts are configured in `~/.paseo-volc/accounts.json` as a list of `{ "label"
 
 ## Capabilities, data, and limits
 
-- Reads: the local account configuration and each account's Agent Plan quota snapshot through `arkcli usage plan`.
-- Sends data to: Volcengine Ark's quota API only, through `arkcli`.
-- Permissions: none beyond reading local config files and running `arkcli`. It never reads or prints credentials.
-- Limits: it shows Agent Plan quota snapshots only. Freshness matches `arkcli usage plan` (a 5–30 minute aggregation delay). It does not call models or incur inference cost.
+- Reads: the local account configuration, each account's name or user ID through `arkcli auth whoami`, and its Agent Plan quota snapshot through `arkcli usage plan`.
+- Sends data to: Volcengine Ark through `arkcli` for identity and quota queries; the plugin calls no other external service.
+- Permissions: none beyond reading local config files and running `arkcli`. It does not print credentials.
+- Limits: it shows Agent Plan quota snapshots only. Quota freshness matches `arkcli usage plan`; identity labels use the caches described above. It does not call models or incur inference cost.
